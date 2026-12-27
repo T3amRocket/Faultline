@@ -36,7 +36,7 @@ def features(window: Sequence[Sample]) -> list[float]:
 
     def spread(v: list[float]) -> float:
         m = mean(v)
-        return (sum((x - m) ** 2 for x in v) / n) ** 0.5
+        return float((sum((x - m) ** 2 for x in v) / n) ** 0.5)
 
     def slope(v: list[float]) -> float:
         return sum((i - middle) * x for i, x in enumerate(v)) / weight
