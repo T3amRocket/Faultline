@@ -43,7 +43,9 @@ def run(name: str) -> tuple[str, bool, float, str]:
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=LIMIT_S)
         ok, output = p.returncode == 0, p.stdout + p.stderr
     except subprocess.TimeoutExpired as e:
-        ok, output = False, f"stopped after {LIMIT_S} s\n{e.stderr or ''}"
+        late = e.stderr or ""  # Python hands this over as bytes on some systems, whatever was asked for
+        late = late.decode("utf-8", "replace") if isinstance(late, bytes) else late
+        ok, output = False, f"stopped after {LIMIT_S} s\n{late}"
     seconds = time.monotonic() - started
     if not ok:
         return name, ok, seconds, f"{output}\nIts files and logs are in {folder}\n"
