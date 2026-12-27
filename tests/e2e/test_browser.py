@@ -343,6 +343,16 @@ class Investigating(BrowserCase):
             self.assertTrue(page.sees("The evidence was changed"))
             self.assertIn(capture.name, page.js("document.querySelector('.tag.critical').parentElement.innerText"))
         self._change_person("admin")
+        with self.subTest("a list that loads slowly does not pull people back to it"):
+            self.open("truth")
+            page.js("""(() => { const real = window.fetch; window.fetch = async (...a) => {
+                if (String(a[0]?.url ?? a[0]).includes("/incidents?")) await new Promise((go) => setTimeout(go, 1500));
+                return real(...a); }; })()""")
+            page.js("location.hash = '#/incidents'")
+            self.assertTrue(page.wait("document.querySelector('.inbox')"))
+            self.open("assets")
+            time.sleep(2)
+            self.assertEqual(page.js("location.hash"), "#/assets")
         with self.subTest("a device gets a name and a note"):
             self.open("assets")
             page.click("Describe Attack lab")
