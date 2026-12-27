@@ -298,6 +298,8 @@ class LockedEvidence(unittest.TestCase):
                 self.assertEqual(stack.launcher.watch(), [], "no service gave up")
             self.assertTrue(stack.wait_for(lambda: not proxy.get("/live").json()["state"]["unwritten"], 5))
             self.assertEqual([e["title"] for e in stack.events()][-2:], ["Dangerous command", "Evidence was written late"])
+            self.assertTrue(stack.wait_for(  # the operator screen writes its own records, a moment later
+                lambda: stack.events("hmi")[-1]["title"] == "Evidence was written late", 10))
             self.assertEqual([e["title"] for e in stack.events("hmi")][-4:], [
                 "Operator command", "Command refused", "Operator command", "Evidence was written late"])
             self.assertTrue(stack.verify("proxy").ok and stack.verify("hmi").ok)
