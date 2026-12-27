@@ -68,7 +68,8 @@ class Ended:
         self.path = data / "ended-sessions.json"
         self._seen, self._ended = 0, dict[str, int]()
 
-    def __contains__(self, holder: Pass) -> bool:
+    def __contains__(self, holder: object) -> bool:
+        assert isinstance(holder, Pass)  # anything else is a mistake, and must not count as "still valid"
         with contextlib.suppress(OSError, ValueError):  # without the list, the pass still runs out by itself
             if (changed := self.path.stat().st_mtime_ns) != self._seen:
                 self._ended, self._seen = json.loads(self.path.read_text(encoding="utf-8")), changed

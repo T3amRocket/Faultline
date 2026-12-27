@@ -8,7 +8,6 @@ import hmac
 import json
 import logging
 import logging.handlers
-import os
 import sys
 from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
@@ -106,7 +105,7 @@ class Service:
                                 proxy_headers=False, server_header=False, timeout_graceful_shutdown=2, ws_max_size=65536)
         server = QuietServer(config)
         task = self.servers[server] = self.spawn(server.serve())
-        while not server.started and not task.done():
+        while not server.started and not task.done():  # noqa: ASYNC110 (uvicorn offers only this flag, no event)
             await asyncio.sleep(0.02)
 
     async def finish(self) -> None:
@@ -137,7 +136,7 @@ def launcher_gone() -> bool:
     read looks simpler, but on Windows it stops other libraries from loading:
     scikit-learn hung here until the read ended.
     """
-    if os.name == "nt":
+    if sys.platform == "win32":
         import ctypes
         import msvcrt
 
