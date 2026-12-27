@@ -1,0 +1,19 @@
+# Everything the running system writes: database, keys, evidence, logs, demo accounts
+/data/
+# Backups hold all keys and the demo passwords
+/backups/
+faultline-backup-*.zip
+/data-before-restore-*/
+# The original reference files stay on this computer only (see docs/PHASE_0_PLAN.md, decision 2)
+/docs/reference/
+
+__pycache__/
+*.pyc
+.venv/
+.env
+*.db
+*.pcap
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.claude/settings.local.json

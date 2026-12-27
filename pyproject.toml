@@ -1,0 +1,25 @@
+# Settings for the checking tools. The packages are listed in requirements.txt.
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+extend-exclude = ["data", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "ASYNC"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["api.access.need"]   # `me: Person = need("...")` is how FastAPI asks for something
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["api", "attacks", "common", "experiments", "faultline", "forensics", "gateway", "hmi", "plant", "plc", "tests"]
+
+[[tool.mypy.overrides]]   # these packages come without type information
+module = ["matplotlib.*", "reportlab.*", "sklearn.*", "yaml.*"]
+ignore_missing_imports = true
+
+[tool.bandit]
+exclude_dirs = ["tests", "data", "docs", ".venv"]
+skips = ["B101"]   # assert is only used for things that cannot happen, never as a security check

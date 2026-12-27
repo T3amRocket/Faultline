@@ -1,0 +1,38 @@
+# Everything Faultline needs, in exactly the versions it was tested with
+# (Windows 11, Python 3.14, 27 December 2026). Two of them have known problems
+# that are fixed in newer versions: see SECURITY.md.
+
+cryptography==46.0.5
+fastapi==0.135.3
+httpx==0.28.1
+numpy==2.4.3
+pydantic==2.12.5
+PyYAML==6.0.3
+reportlab==4.4.10
+scikit-learn==1.9.1
+starlette==1.0.0
+uvicorn==0.44.0
+websockets==16.0
+
+# These come along with the ones above.
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anyio==4.12.1
+certifi==2026.2.25
+cffi==2.0.0
+charset-normalizer==3.4.5
+click==8.3.2
+cloudpickle==3.1.3
+colorama==0.4.6
+h11==0.16.0
+httpcore==1.0.9
+idna==3.11
+joblib==1.6.0
+narwhals==2.29.0
+pillow==12.3.0
+pycparser==3.0
+pydantic_core==2.41.5
+scipy==1.17.1
+threadpoolctl==3.8.0
+typing-inspection==0.4.2
+typing_extensions==4.15.0

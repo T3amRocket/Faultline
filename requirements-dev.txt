@@ -1,0 +1,6 @@
+# Only for checking the code and drawing the charts. Faultline runs without these.
+bandit[toml]==1.9.4
+matplotlib==3.11.1
+mypy==2.5.0
+pip-audit==2.10.1
+ruff==0.17.8
