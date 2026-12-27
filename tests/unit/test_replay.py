@@ -15,7 +15,7 @@ from common.registers import plc_registers
 from faultline.proxy import server
 from forensics.pcap import read_pcap
 from forensics.replay import NOT_IN_A_REPLAY, Start, from_records, rebuild
-from gateway.core import Gateway
+from gateway.core import Gateway, Mode
 from plant.model import Boiler
 from tests.unit.test_proxy import HMI, POLICY, SITE, ProxyTest, message
 
@@ -127,7 +127,8 @@ class SameAlarms(ReplayTest):
         for seed in PLANTS:
             with self.subTest(plant=seed):
                 r = await self.new_plant(seed)
-                for lie in r.sample([("bias", 0.1), ("replay", 0)], 2):
+                lies: list[tuple[Mode, float]] = [("bias", 0.1), ("replay", 0)]
+                for lie in r.sample(lies, 2):
                     self.gateway.set_mode(*lie)
                     await self.until_noticed()
                     await self.pass_time(r.uniform(1, 40))
@@ -203,7 +204,8 @@ class Limits(ReplayTest):
     async def test_a_capture_that_begins_during_an_incident(self) -> None:
         """A minute after the alarm somebody sends a command. By then the first capture is finished. The second one
         begins after the alarm, so only the sealed records can say that the readings are not trusted."""
-        for lie, rule in (("bias", "P-01"), ("replay", "P-02")):
+        lies: tuple[tuple[Mode, str], ...] = (("bias", "P-01"), ("replay", "P-02"))
+        for lie, rule in lies:
             with self.subTest(rule):
                 await self.new_plant(1)
                 self.gateway.set_mode(lie, 8)

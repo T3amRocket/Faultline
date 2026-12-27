@@ -5,6 +5,7 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from common import modbus as m
@@ -12,7 +13,8 @@ from common.site import CONFIG
 from experiments.bench import Bench, random_command, view_of
 from faultline.proxy import capture
 from faultline.proxy.engine import Engine, Override, PlcView
-from faultline.proxy.policy import parse_policy
+from faultline.proxy.policy import Mode, parse_policy
+from faultline.proxy.response import State
 from faultline.proxy.rules import is_burner_stop
 from forensics.pcap import read_pcap
 
@@ -27,8 +29,9 @@ class BurnerStop(unittest.TestCase):
     """An approved screen can always stop the burner. No mode, state, limit or failure may prevent it."""
 
     def test_in_every_mode_and_state(self) -> None:
-        for mode, state in itertools.product(("off", "monitor", "protect"),
-                                             ("normal", "level_untrusted", "all_untrusted", "safe_stop")):
+        modes: tuple[Mode, ...] = ("off", "monitor", "protect")
+        states: tuple[State, ...] = ("normal", "level_untrusted", "all_untrusted", "safe_stop")
+        for mode, state in itertools.product(modes, states):
             with self.subTest(mode=mode, state=state):
                 bench = Bench(1, mode)
                 bench.run(1)
@@ -408,9 +411,11 @@ class Overrides(unittest.TestCase):
     def setUp(self) -> None:
         self.bench = Bench(1, "protect")
         self.bench.run(1)
-        self.allow = lambda **changes: self.bench.engine.overrides.append(Override(**{
-            "id": "7", "device": "hmi", "writes": {1024: 1600}, "expires": self.bench.now + 60, "requested_by": "olga",
-            "approved_by": "egon", **changes}))
+
+    def allow(self, **changes: Any) -> None:
+        fields: dict[str, Any] = {"id": "7", "device": "hmi", "writes": {1024: 1600}, "expires": self.bench.now + 60,
+                                  "requested_by": "olga", "approved_by": "egon", **changes}
+        self.bench.engine.overrides.append(Override(**fields))
 
     def test_exactly_this_command_exactly_once(self) -> None:
         self.allow()

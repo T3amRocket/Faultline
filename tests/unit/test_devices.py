@@ -82,7 +82,7 @@ class PlcProgram(unittest.TestCase):
         self.plc = SoftPlc()
         self.run_for(1)
 
-    def run_for(self, seconds: float, readings: dict | None = GOOD) -> dict[str, float]:
+    def run_for(self, seconds: float, readings: dict[str, float] | None = GOOD) -> dict[str, float]:
         for _ in range(round(seconds * 10)):
             out = self.plc.cycle(readings)
         return out

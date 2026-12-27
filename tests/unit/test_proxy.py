@@ -23,8 +23,8 @@ from common import modbus
 from common.chain import read_records, verify
 from common.keys import ensure_keys, public_key
 from common.site import CONFIG, Site
-from faultline.proxy.engine import RETRY_S
 from faultline.proxy.policy import policy_hash
+from faultline.proxy.response import RETRY_S
 from faultline.proxy.server import BadOrder, Proxy, _bad_order
 from forensics.check import check_all
 from forensics.pcap import read_pcap
@@ -206,7 +206,7 @@ class Messages(ProxyTest):
     async def test_a_broken_message_ends_the_connection(self) -> None:
         """Nobody can tell where the next message starts. A good command behind it could be a part of it."""
         for mode in ("protect", "off"):
-            self.proxy.engine.mode = mode  # type: ignore[assignment]
+            self.proxy.engine.mode = mode
             for data in BROKEN.values():
                 phone = await self.call(LAPTOP, data)
                 self.assertEqual((phone.sent, phone.closed), (b"", True))
@@ -275,7 +275,7 @@ class Overlap(ProxyTest):
     async def test_an_older_start_never_undoes_a_stop(self) -> None:
         """In every mode. Without Faultline, the two would have arrived in the right order."""
         for mode in ("off", "monitor", "protect"):
-            self.proxy.engine.mode = mode  # type: ignore[assignment]
+            self.proxy.engine.mode = mode
             with self.subTest("the start still waits for a reading", mode=mode):
                 reading = await self.slow_look()
                 start = asyncio.ensure_future(self.send(*START))
