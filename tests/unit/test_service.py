@@ -57,6 +57,22 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         pauses = [b - a for a, b in zip(started[1:], started[2:], strict=False)]
         self.assertGreater(min(pauses), 0.05, "after a slow turn, the missed ones are skipped")
 
+    async def test_it_does_not_hang_up_before_our_own_clients_do(self) -> None:
+        async def app(_scope: Any, _receive: Any, send: Any) -> None:
+            await send({"type": "http.response.start", "status": 200, "headers": [(b"content-length", b"0")]})
+            await send({"type": "http.response.body", "body": b""})
+
+        await self.service.web(app, "127.0.0.1", 0)
+        port = next(iter(self.service.servers)).servers[0].sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        for pause in (0, 6):  # httpx keeps an unused connection for 5 seconds
+            await asyncio.sleep(pause)
+            writer.write(b"GET / HTTP/1.1\r\nHost: test\r\n\r\n")
+            answer = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
+            self.assertTrue(answer.startswith(b"HTTP/1.1 200"), answer)
+        writer.close()
+        await self.service.finish()
+
 
 class WhoMayCall(unittest.IsolatedAsyncioTestCase):
     async def answers(self, kind: str, caller: str = "127.10.4.1", token: str = "secret",
