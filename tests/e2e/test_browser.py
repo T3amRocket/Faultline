@@ -20,6 +20,7 @@ class BrowserCase(unittest.TestCase):
 
     number: ClassVar[int]
     stack: ClassVar[Stack]
+    passwords: ClassVar[dict[str, str]]
 
     @classmethod
     def setUpClass(cls) -> None:
