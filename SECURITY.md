@@ -15,14 +15,10 @@ Please open a private security advisory on GitHub (tab "Security", then "Report 
 
 ## Known problems in the pinned packages
 
-Checked on 27 December 2026 against the package index (PyPI). The versions in `requirements.txt` are the ones that Faultline was tested with. Two of them have known problems.
+Checked on 27 December 2026 with `pip-audit`. The versions in `requirements.txt` are the ones that Faultline was tested with. One of them has a known problem.
 
 | Package | Problem | Does it affect Faultline? |
 | --- | --- | --- |
-| Starlette 1.0.0 | CVE-2026-48818: a web address can make Windows contact another computer | It did. Faultline now refuses such addresses itself, and a test proves it |
-| | CVE-2026-48710 and CVE-2026-54282: a forged Host header changes what the program thinks the address is | No. Any other Host is refused first, and the path is not taken from there |
-| | CVE-2026-48817 and CVE-2026-54283: problems with `HTTPEndpoint` and with forms | No, neither is used |
-| cryptography 46.0.5 | Five problems with certificates, PKCS#7 and unusual memory buffers | No, none of these is used |
-| | GHSA-537c-gmf6-5ccf: the package contains an OpenSSL version with a known problem | **Not clear.** The notice does not say which functions are affected |
+| Pillow 13.0.0 | CVE-2026-137940: a prepared TIFF image can crash a program that divides pixels with `ImageMath` | No. Faultline does not use `ImageMath`, and opens no images from outside |
 
-Newer versions fix all of these (Starlette from 1.3.1, cryptography from 50.0.0). They still have to be tested with Faultline. Until then, the dependency check in CI reports them on purpose.
+There is no fixed version yet, so the dependency check in CI skips this one entry. It still fails for every other known problem.
