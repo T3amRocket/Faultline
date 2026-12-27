@@ -31,7 +31,7 @@ Every number comes from a script in this repository. [All results, and what they
 
 ## Start it
 
-You need Windows 10 or 11 and Python. It was built and tested with Python 3.14. Version 3.12 or newer should work, but was not tried.
+You need Windows 10 or 11 and Python. It was built with Python 3.14. The automatic checks on GitHub test it with 3.12 and 3.14.
 
 In the folder of this repository:
 
