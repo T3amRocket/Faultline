@@ -30,6 +30,7 @@ from faultline.proxy.rules import PARAMETER, Finding, Rules, is_burner_stop
 REPORTING = "T1692.002"
 POLL = ((0, 8), (1024, 8))   # the two blocks Faultline reads from the PLC: (start, count)
 PLC_STARTING = 2         # status register: no reading from the field yet
+LONGEST_GAP_S = 60.0     # a longer time without readings means that the computer slept, and the plant with it
 AGREE_S = 5.0            # readings must agree this long before a person can confirm
 STEAM_UP_S = 40.0        # after a start, the main steam valve needs this long to open
 LAST_MOMENT_S = 90.0     # take the feed valve back from manual when a trip is this close
@@ -308,7 +309,8 @@ class Engine:
         """Take in fresh PLC readings, check them, and return what to write back."""
         if view.status == PLC_STARTING:
             return Turn()  # its registers are still empty, so there is nothing to check
-        dt = min(1.0, now - self.polled_at) if self.polled_at is not None else 0.0
+        gap = now - self.polled_at if self.polled_at is not None else 0.0
+        dt, before = min(1.0, gap), self.view
         self.polled_at = self.view_at = now
         self.view = view
         turn = Turn()
@@ -318,6 +320,10 @@ class Engine:
         self.unfinished = False
 
         frozen = not self.response.trusted
+        if gap > 1 and before:
+            for estimator in (self.fast, self.slow):
+                estimator.skip(view.level, (before.feed_flow, view.feed_flow), (before.steam_flow, view.steam_flow),
+                               min(gap, LONGEST_GAP_S) - dt, trust_sensor=not frozen)
         fast = self.fast.update(view.level, view.feed_flow, view.steam_flow, dt, trust_sensor=not frozen)
         slow = self.slow.update(view.level, view.feed_flow, view.steam_flow, dt, trust_sensor=not frozen)
         self._learn_demand(view, dt)
