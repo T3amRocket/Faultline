@@ -1,0 +1,73 @@
+{
+ "command": "python -m tests.coverage",
+ "date": "2026-12-27",
+ "took_s": 216.0,
+ "computer": "Windows 11, 16 logical cores, Python 3.14.6",
+ "rows": [
+  {
+   "part": "Proxy: rules, decisions, response",
+   "lines": 1270,
+   "unit": 1240,
+   "all": 1268
+  },
+  {
+   "part": "Physics and forecast",
+   "lines": 325,
+   "unit": 324,
+   "all": 325
+  },
+  {
+   "part": "Shared: Modbus, evidence chain, keys",
+   "lines": 966,
+   "unit": 916,
+   "all": 960
+  },
+  {
+   "part": "Forensics",
+   "lines": 513,
+   "unit": 487,
+   "all": 509
+  },
+  {
+   "part": "API",
+   "lines": 1728,
+   "unit": 1650,
+   "all": 1725
+  },
+  {
+   "part": "Operator screen",
+   "lines": 169,
+   "unit": 145,
+   "all": 169
+  },
+  {
+   "part": "Boiler, gateway, PLC",
+   "lines": 361,
+   "unit": 203,
+   "all": 360
+  },
+  {
+   "part": "Attacks",
+   "lines": 257,
+   "unit": 152,
+   "all": 255
+  },
+  {
+   "part": "Start program and command line",
+   "lines": 296,
+   "unit": 194,
+   "all": 287
+  }
+ ],
+ "never_run": {
+  "faultline/proxy/engine.py": "515",
+  "faultline/proxy/rules.py": "157",
+  "common/service.py": "146, 148, 169, 170, 171, 192",
+  "forensics/verify_package.py": "19, 20, 38, 158",
+  "api/app.py": "134, 165, 166",
+  "gateway/__main__.py": "43",
+  "attacks/__main__.py": "104",
+  "attacks/scenarios.py": "182",
+  "faultline/launcher.py": "77, 90, 92, 93, 94, 95, 96, 113, 114"
+ }
+}

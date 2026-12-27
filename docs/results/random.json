@@ -1,0 +1,36 @@
+{
+ "command": "python -m experiments.measure random",
+ "date": "2026-12-27",
+ "took_s": 23.0,
+ "computer": "Windows 11, 16 logical cores, Python 3.14.6",
+ "commands_each": 200,
+ "rows": [
+  {
+   "mode": "off",
+   "runs": 100,
+   "commands": 12531,
+   "refused": 0,
+   "harm": 91,
+   "harm_kinds": {
+    "high_water": 85,
+    "low_water": 3,
+    "plc_trip": 3
+   },
+   "harm_after_s": 175.3,
+   "harm_span_s": [
+    27.6,
+    551.0
+   ]
+  },
+  {
+   "mode": "protect",
+   "runs": 100,
+   "commands": 20000,
+   "refused": 6261,
+   "harm": 0,
+   "harm_kinds": {},
+   "harm_after_s": null,
+   "harm_span_s": null
+  }
+ ]
+}

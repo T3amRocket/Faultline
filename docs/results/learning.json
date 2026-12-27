@@ -1,0 +1,116 @@
+{
+ "command": "python -m experiments.measure learning",
+ "date": "2026-12-27",
+ "took_s": 15.2,
+ "computer": "Windows 11, 16 logical cores, Python 3.14.6",
+ "rule": "the largest share that gives at most one false warning in 8 hours of normal running",
+ "chosen": 0.001,
+ "in_use": 0.001,
+ "runs_per_attack": 30,
+ "table": [
+  {
+   "share": 0.0,
+   "false_warnings": 0,
+   "hours": 24,
+   "fresh_false_warnings": 0,
+   "noticed": {
+    "A1": 0,
+    "A2": 0,
+    "A3": 0,
+    "A5": 0,
+    "A6": 0
+   }
+  },
+  {
+   "share": 0.001,
+   "false_warnings": 2,
+   "hours": 24,
+   "fresh_false_warnings": 1,
+   "noticed": {
+    "A1": 0,
+    "A2": 0,
+    "A3": 0,
+    "A5": 0,
+    "A6": 0
+   }
+  },
+  {
+   "share": 0.002,
+   "false_warnings": 9,
+   "hours": 24,
+   "fresh_false_warnings": 6,
+   "noticed": {
+    "A1": 0,
+    "A2": 0,
+    "A3": 0,
+    "A5": 0,
+    "A6": 0
+   }
+  },
+  {
+   "share": 0.003,
+   "false_warnings": 16,
+   "hours": 24,
+   "fresh_false_warnings": 11,
+   "noticed": {
+    "A1": 0,
+    "A2": 0,
+    "A3": 0,
+    "A5": 0,
+    "A6": 0
+   }
+  },
+  {
+   "share": 0.004,
+   "false_warnings": 20,
+   "hours": 24,
+   "fresh_false_warnings": 13,
+   "noticed": {
+    "A1": 11,
+    "A2": 0,
+    "A3": 0,
+    "A5": 0,
+    "A6": 1
+   }
+  },
+  {
+   "share": 0.005,
+   "false_warnings": 25,
+   "hours": 24,
+   "fresh_false_warnings": 15,
+   "noticed": {
+    "A1": 16,
+    "A2": 0,
+    "A3": 0,
+    "A5": 0,
+    "A6": 1
+   }
+  },
+  {
+   "share": 0.0075,
+   "false_warnings": 41,
+   "hours": 24,
+   "fresh_false_warnings": 30,
+   "noticed": {
+    "A1": 30,
+    "A2": 0,
+    "A3": 1,
+    "A5": 0,
+    "A6": 22
+   }
+  },
+  {
+   "share": 0.01,
+   "false_warnings": 53,
+   "hours": 24,
+   "fresh_false_warnings": 46,
+   "noticed": {
+    "A1": 30,
+    "A2": 0,
+    "A3": 2,
+    "A5": 0,
+    "A6": 30
+   }
+  }
+ ]
+}

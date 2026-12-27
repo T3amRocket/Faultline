@@ -1,0 +1,185 @@
+{
+ "command": "python -m experiments.measure drift",
+ "date": "2026-12-27",
+ "took_s": 25.2,
+ "computer": "Windows 11, 16 logical cores, Python 3.14.6",
+ "runs_each": 30,
+ "rows": [
+  {
+   "rate": 0.01,
+   "runs": 30,
+   "noticed": 0,
+   "noticed_after_s": null,
+   "noticed_span_s": null,
+   "real_level_at_alarm": null,
+   "harm": 30,
+   "harm_off": 30,
+   "harm_off_after_s": 3500.2
+  },
+  {
+   "rate": 0.015,
+   "runs": 30,
+   "noticed": 0,
+   "noticed_after_s": null,
+   "noticed_span_s": null,
+   "real_level_at_alarm": null,
+   "harm": 30,
+   "harm_off": 30,
+   "harm_off_after_s": 2336.6
+  },
+  {
+   "rate": 0.02,
+   "runs": 30,
+   "noticed": 6,
+   "noticed_after_s": 1065.8,
+   "noticed_span_s": [
+    958.8,
+    1331.9
+   ],
+   "real_level_at_alarm": 28.8,
+   "harm": 24,
+   "harm_off": 30,
+   "harm_off_after_s": 1752.0
+  },
+  {
+   "rate": 0.025,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 362.9,
+   "noticed_span_s": [
+    337.6,
+    615.5
+   ],
+   "real_level_at_alarm": 41.0,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 1402.9
+  },
+  {
+   "rate": 0.03,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 244.5,
+   "noticed_span_s": [
+    222.5,
+    333.8
+   ],
+   "real_level_at_alarm": 42.8,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 1168.2
+  },
+  {
+   "rate": 0.05,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 112.6,
+   "noticed_span_s": [
+    107.0,
+    137.3
+   ],
+   "real_level_at_alarm": 44.5,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 702.5
+  },
+  {
+   "rate": 0.1,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 49.5,
+   "noticed_span_s": [
+    46.4,
+    58.7
+   ],
+   "real_level_at_alarm": 45.3,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 352.5
+  },
+  {
+   "rate": 0.2,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 23.8,
+   "noticed_span_s": [
+    21.8,
+    27.2
+   ],
+   "real_level_at_alarm": 45.7,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 177.4
+  },
+  {
+   "rate": 0.5,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 9.7,
+   "noticed_span_s": [
+    9.0,
+    10.8
+   ],
+   "real_level_at_alarm": 46.4,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 72.4
+  },
+  {
+   "rate": 1.0,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 5.0,
+   "noticed_span_s": [
+    4.6,
+    5.9
+   ],
+   "real_level_at_alarm": 47.8,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 37.5
+  },
+  {
+   "rate": 1.5,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 3.6,
+   "noticed_span_s": [
+    3.4,
+    4.1
+   ],
+   "real_level_at_alarm": 48.4,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 28.6
+  },
+  {
+   "rate": 3.0,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 2.3,
+   "noticed_span_s": [
+    2.1,
+    2.4
+   ],
+   "real_level_at_alarm": 49.2,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 28.0
+  },
+  {
+   "rate": 5.0,
+   "runs": 30,
+   "noticed": 30,
+   "noticed_after_s": 1.7,
+   "noticed_span_s": [
+    1.6,
+    1.8
+   ],
+   "real_level_at_alarm": 49.4,
+   "harm": 0,
+   "harm_off": 30,
+   "harm_off_after_s": 27.8
+  }
+ ]
+}
