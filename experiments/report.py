@@ -171,7 +171,7 @@ def speed() -> str:
 
 def coverage() -> str:
     rows = load("coverage")["rows"]
-    together = {"part": "**Together**"} | {k: sum(r[k] for r in rows) for k in ("lines", "unit", "all")}
+    together: dict[str, Any] = {"part": "**Together**", **{k: sum(r[k] for r in rows) for k in ("lines", "unit", "all")}}
     # Rounded down, so that 100 % really means every line.
     return table("Part of the code | Lines | run by the unit tests | by all tests", (
         [r["part"], f"{r['lines']:,}", *(f"{100 * r[k] // r['lines']} %" for k in ("unit", "all"))]

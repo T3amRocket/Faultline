@@ -52,7 +52,7 @@ def warm_up(seed: int, mode: Any) -> Bench:
 
 
 def seconds(event: Row, started: float) -> float:
-    return round(event["time_ms"] / 1000 - started, 1)
+    return float(round(event["time_ms"] / 1000 - started, 1))
 
 
 def median(values: Iterable[float]) -> float | None:
@@ -141,12 +141,13 @@ def attacks(pool: ProcessPoolExecutor) -> Row:
 RANDOM_BOILERS, RANDOM_COMMANDS = 100, 200
 
 
-def one_random(job: tuple[str, int]) -> Row:
+def one_random(job: tuple[Any, int]) -> Row:
     """Any command at any moment, until the boiler trips. Afterwards watch for five more minutes."""
     mode, seed = job
     bench, choose = Bench(seed, mode), random.Random(seed)
     bench.run(30)
-    started, codes = bench.now, []
+    started = bench.now
+    codes: list[int] = []
     while len(codes) < RANDOM_COMMANDS and not bench.tripped:
         codes.append(random_command(bench, choose))
     end = bench.now + 300
@@ -193,7 +194,7 @@ def one_hour(seed: int) -> Row:
             "trip": bench.tripped, "states": list(bench.engine.response.history)}
 
 
-def one_hour_off(seed: int) -> Row:
+def one_hour_off(seed: int) -> Counter[str]:
     """The burner stays off for an hour, then the operator starts it again."""
     bench = warm_up(seed, "protect")
     bench.send(bench.hmi, 1028, [0])
@@ -204,7 +205,7 @@ def one_hour_off(seed: int) -> Row:
 
 
 def normal(pool: ProcessPoolExecutor) -> Row:
-    still = sum(pool.map(one_hour_off, range(3100, 3100 + NORMAL_HOURS)), Counter())
+    still: Counter[str] = sum(pool.map(one_hour_off, range(3100, 3100 + NORMAL_HOURS)), Counter())
     runs = list(pool.map(one_hour, range(3000, 3000 + NORMAL_HOURS)))
     events: Counter[str] = sum((r["events"] for r in runs), Counter())
     return {"hours": NORMAL_HOURS, "commands": sum(r["commands"] for r in runs), "events": events,
@@ -360,7 +361,8 @@ def _attack_steps(bench: Bench, kind: str) -> Iterable[int]:
 
 def warnings(learner: Learner, scores: list[float | None]) -> list[int]:
     """The seconds at which the running system would raise M-01: at most once a minute."""
-    learner.odd, raised = 0, []
+    learner.odd = 0
+    raised: list[int] = []
     for second, score in enumerate(scores):
         if score is None:
             learner.odd = 0
@@ -387,7 +389,7 @@ def learning(pool: ProcessPoolExecutor) -> Row:
         return sum(len(warnings(learner, r)) for r in runs)
 
     tuning = score([("normal", s) for s in range(4000, 4024)])
-    table = [{"share": share, "false_warnings": count(tuning, share), "hours": 24} for share in SHARES]
+    table: list[Row] = [{"share": share, "false_warnings": count(tuning, share), "hours": 24} for share in SHARES]
     chosen = max(t["share"] for t in table if t["false_warnings"] <= 24 / 8)
 
     # The choice is made. Only now look at new hours and at attacks.
