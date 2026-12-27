@@ -108,6 +108,9 @@ class Turn:
 
 
 class Engine:
+    fast: LevelEstimator
+    slow: LevelEstimator
+
     def __init__(self, policy: Policy, digest: str, numbers: ShadowNumbers, site: Site,
                  mode: Mode | None = None, unfinished: bool = False):
         self.unfinished = unfinished           # did we stop in the middle of an incident?
@@ -244,7 +247,7 @@ class Engine:
             return self.too_late(s, now)
         if prediction.decision == "allow":
             return s
-        extra = {"evidence": self._prediction_evidence(prediction), "data": {"path": prediction.path}}
+        extra: dict[str, Any] = {"evidence": self._prediction_evidence(prediction), "data": {"path": prediction.path}}
         if prediction.decision == "warn":
             s.events.append(self._alert(s, Finding("C-02", "warning", "Risky command let through",
                             f"{who} set {what}. {prediction.reason}", PARAMETER), now, "warned", **extra))
