@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import Literal
+from typing import Any, Literal, cast
 
 from faultline.physics.numbers import ShadowNumbers
 
@@ -89,7 +89,7 @@ class ConsequenceEngine:
 
     def judge(self, state: PlantState, writes: Mapping[str, float]) -> Prediction:
         """Predict what these register writes would do, all of them together."""
-        after = replace(state, **writes)
+        after = replace(state, **cast(dict[str, Any], writes))
         if writes.get("burner_enable") and not state.burner_enable:
             after = replace(after, tripped=False)       # stop then start clears the PLC's trip
         demand = state.demand or (state.steam_flow if state.steam_flow > 5 else self.n.normal_flow)
