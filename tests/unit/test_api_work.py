@@ -751,7 +751,10 @@ class Shell(ApiTest):
             work = asyncio.ensure_future(notifier.run())
             for _ in range(3):
                 self.alert()
-            await asyncio.sleep(0.05)
+            for _ in range(200):  # up to ten seconds, on a busy computer
+                await asyncio.sleep(0.05)
+                if len([m for m in delivered if m["record"]["stream"] == "proxy"]) >= 3:
+                    break
             self.assertFalse(work.done())
             work.cancel()
         self.assertEqual(len([m for m in delivered if m["record"]["stream"] == "proxy"]), 3)
