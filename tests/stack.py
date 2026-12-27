@@ -18,7 +18,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from websockets.exceptions import WebSocketException
@@ -124,7 +124,7 @@ class Stack:
 
     # ---- evidence
     def events(self, stream: str = "proxy") -> list[dict[str, Any]]:
-        return [e for _, e in read_records(self.data / "evidence" / stream)]
+        return cast(list[dict[str, Any]], [e for _, e in read_records(self.data / "evidence" / stream)])
 
     def verify(self, stream: str = "proxy") -> Report:
         return verify(self.data / "evidence" / stream, stream, public_key(self.data, stream))
