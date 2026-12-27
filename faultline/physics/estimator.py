@@ -15,6 +15,8 @@ catches patient ones.
 Our boiler numbers can be a little wrong too. If the level really moves by 40 %,
 a 10 % error in our numbers explains a gap of 4 %. So the allowed gap grows with
 how far the flow meters say the level has moved.
+
+Sometimes no readings arrive for a while, for example while the PLC restarts. See skip().
 """
 
 from __future__ import annotations
@@ -41,6 +43,24 @@ class LevelEstimator:
     @property
     def allowed(self) -> float:
         return self.threshold + self.model_error * abs(self.moved)
+
+    def skip(self, sensor: float, feed: tuple[float, float], steam: tuple[float, float], seconds: float,
+             trust_sensor: bool = True) -> None:
+        """Bridge a time without readings. `feed` and `steam` are the last value before it and the first after it.
+
+        Nobody knows when the flows changed in between, so there is a lowest and a highest level that is
+        possible now. A sensor inside that range is believed. Outside it, the estimate goes only as far as
+        the range does, so cutting the connection for a moment does not hide a lie.
+        """
+        if self.value is None:
+            return
+        least = self.level_rate * (min(feed) - max(steam)) * seconds
+        most = self.level_rate * (max(feed) - min(steam)) * seconds
+        change = (least + most) / 2
+        if trust_sensor:
+            change = max(least, min(most, sensor - self.value))
+        self.value = max(0.0, min(100.0, self.value + change))
+        self.moved += change
 
     def update(self, sensor: float, feed: float, steam: float, dt: float, trust_sensor: bool = True) -> bool:
         """Take in one reading. Returns True when the gap has been too big for too long.
