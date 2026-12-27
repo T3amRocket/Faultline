@@ -55,7 +55,8 @@ def captures_during(app: Backend, incident: Row) -> list[Row]:
 async def listing(me: Me, app: App, status: Literal["open", "closed", "all"] = "open",
                   severity: Literal["", "critical", "warning"] = "", mine: bool = False,
                   search: str = Query("", max_length=100), limit: int = Query(100, ge=1, le=300)) -> dict[str, Any]:
-    where, values = ["1 = 1"], []
+    where = ["1 = 1"]
+    values: list[Any] = []
     if status != "all":
         where.append("i.status = 'closed'" if status == "closed" else "i.status <> 'closed'")
     if severity:
