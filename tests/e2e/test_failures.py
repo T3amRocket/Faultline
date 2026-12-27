@@ -242,7 +242,8 @@ class FirstStop(unittest.TestCase):
                     stack.launcher.stop(name, gently=False)
                     stack.launcher.start(name, again=True)
                     self.assertTrue(stack.wait_for(stack.launcher.children[name].ready.is_set, 20))
-                    self.assertTrue(stack.wait_for(lambda: self.fresh(proxy), 10))
+                    beats: set[int] = set()
+                    self.assertTrue(stack.wait_for(lambda beats=beats: self.reads_again(proxy, beats), 10))
                     reply = operator.post("/hmi/command", json={"settings": {"burner_enable": 1}})
                     self.assertEqual(reply.status_code, 200, reply.text)
                     self.assertTrue(stack.wait_for(lambda: watch.real["burner"] > 10, 8, 0.1))
@@ -252,11 +253,14 @@ class FirstStop(unittest.TestCase):
             watch.stop()
 
     @staticmethod
-    def fresh(proxy: httpx.Client) -> bool:
+    def reads_again(proxy: httpx.Client, beats: set[int]) -> bool:
+        """After a quick restart, the last reading from before it still counts as fresh for a moment.
+        So wait until the heartbeat of the PLC moves: only a new reading can do that."""
         with contextlib.suppress(httpx.TransportError):  # it is still starting
             state = proxy.get("/live").json()["state"]
-            return bool(state["plc_answers"] and state["fresh"])
-        return False
+            if state["plc_answers"] and state["fresh"]:
+                beats.add(state["reported"]["heartbeat"])
+        return len(beats) > 1
 
 
 @contextlib.contextmanager
