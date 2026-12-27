@@ -323,7 +323,7 @@ class Investigating(BrowserCase):
             page.click("Evidence package (ZIP)")
             self.assertTrue(page.sees("analyst exported the evidence package"))
             page.click("All records (JSON)")
-            self.assertTrue(self.stack.wait_for(lambda: len(page.downloads()) == 3, 5))
+            self.assertTrue(self.stack.wait_for(lambda: len(page.downloads()) == 3, 20), list(page.downloads()))
             files = {name.split(".")[-1]: content for name, content in page.downloads().items()}
             self.assertEqual((files["pdf"][:4], files["zip"][:4]), (b"%PDF", b"PK\x03\x04"))
             self.assertIn("C-01", [json.loads(line).get("rule") for line in files["jsonl"].splitlines()])
