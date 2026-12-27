@@ -11,6 +11,7 @@ import logging
 import os
 import shutil
 import tempfile
+import threading
 import time
 import unittest
 from collections.abc import Sequence
@@ -41,13 +42,26 @@ POLICY = (CONFIG / "policy.yaml").read_text(encoding="utf-8")
 STRICT = POLICY.replace("pressure_sp: [0, 20]", "pressure_sp: [0, 11]")
 
 
+class Gate:
+    """Holds one message back until the test opens it. So the order of things never depends on a clock."""
+
+    def __init__(self) -> None:
+        self.reached, self.opened = asyncio.Event(), asyncio.Event()
+
+    async def wait(self) -> None:
+        self.reached.set()
+        await self.opened.wait()
+
+
 class Wire:
-    """Stands in for the connection to the PLC. `slow` holds back the answer to a read, `late` a burner start."""
+    """Stands in for the connection to the PLC. A gate can hold back the answer with the settings, or a burner start."""
 
     unit = 1
 
     def __init__(self, plc: SoftPlc):
-        self.plc, self.slow, self.late = plc, 0.0, 0.0
+        self.plc = plc
+        self.settings_gate: Gate | None = None
+        self.start_gate: Gate | None = None
         self.tap: Any = lambda *_: None  # the packet capture
         self.numbers = itertools.count()
 
@@ -61,12 +75,16 @@ class Wire:
     async def send(self, pdu: bytes) -> bytes:
         request, number = modbus.parse_request(pdu), next(self.numbers)
         self.tap(True, BACK, PLC, modbus.Frame(number, 1, pdu).encode())
-        await asyncio.sleep(self.late if request.writes == {1028: 1} else 0)
+        await asyncio.sleep(0)
+        if self.start_gate and request.writes == {1028: 1}:
+            await self.start_gate.wait()
         try:
             reply = modbus.reply_for(request, self.plc.handle(request))
         except modbus.ModbusError as e:
             reply = modbus.exception_reply(request.function, e.code)
-        await asyncio.sleep(self.slow if request.is_read else 0)
+        await asyncio.sleep(0)
+        if self.settings_gate and request.is_read and request.address == 1024:
+            await self.settings_gate.wait()
         self.tap(False, BACK, PLC, modbus.Frame(number, 1, reply).encode())
         return reply
 
@@ -127,6 +145,10 @@ class ProxyTest(unittest.IsolatedAsyncioTestCase):
         proxy = Proxy(SimpleNamespace(data=self.data, site=SITE, log=self.log))  # type: ignore[arg-type]
         proxy.main_link = proxy.read_link = proxy.stop_link = self.wire  # type: ignore[assignment]
         proxy.callers = SITE.callers("faultline", "ops", "modbus")
+        # A busy computer can need longer than the real limits allow. Only the test of these limits wants them short.
+        policy = proxy.engine.policy
+        patient = policy.timing.model_copy(update={"check_ms": 5000, "state_age_s": 30})
+        proxy.engine.policy = policy.model_copy(update={"timing": patient})
         self.wire.tap = proxy._tap
         proxy._notice(HMI)
         return proxy
@@ -236,18 +258,33 @@ class Messages(ProxyTest):
 class Overlap(ProxyTest):
     async def slow_look(self) -> asyncio.Task[None]:
         """Start a reading, and return while its second half (the settings) is still on the way."""
-        self.wire.slow = 0.1
+        self.wire.settings_gate = Gate()
         task = asyncio.ensure_future(self.proxy.poll())
-        await asyncio.sleep(0.15)
-        self.wire.slow = 0
+        await self.wire.settings_gate.reached.wait()
+        return task
+
+    async def arrive(self, reading: asyncio.Task[None]) -> None:
+        """Now the rest of that reading arrives."""
+        assert self.wire.settings_gate
+        self.wire.settings_gate.opened.set()
+        self.wire.settings_gate = None
+        await reading
+
+    async def meanwhile(self, work: Any) -> asyncio.Task[Any]:
+        """Start this too, and let it run until it has to wait for the reading."""
+        task: asyncio.Task[Any] = asyncio.ensure_future(work)
+        for _ in range(5):
+            await asyncio.sleep(0)
+        self.assertFalse(task.done(), "it has to wait for the reading")
         return task
 
     async def test_an_old_reading_cannot_hide_the_first_of_two_commands(self) -> None:
         self.assertEqual(await self.send(1027, [5000]), 0, "manual valve position 50 %")
         await self.look(1)
         reading = await self.slow_look()
-        self.assertEqual(await self.send(1027, [0]), 0, "harmless: the feed is still automatic")
-        await reading
+        command = await self.meanwhile(self.send(1027, [0]))
+        await self.arrive(reading)
+        self.assertEqual(await command, 0, "harmless: the feed is still automatic")
         self.assertEqual(await self.send(1026, [1]), modbus.ILLEGAL_VALUE, "this would shut the feed valve")
         self.assertEqual(self.plc.get("feed_mode"), 0)
 
@@ -258,19 +295,18 @@ class Overlap(ProxyTest):
         self.assertEqual(self.plc.get("level_source"), 1)
         engine.clean_s = engine.agreeing_s = 10
         reading = await self.slow_look()
-        self.assertEqual((await self.proxy.post_confirm(self.order('{"user": "olga"}'))).status_code, 200)
-        await reading
+        confirmation = await self.meanwhile(self.proxy.post_confirm(self.order('{"user": "olga"}')))
+        await self.arrive(reading)
+        self.assertEqual((await confirmation).status_code, 200)
         await self.look(2)
         self.assertEqual(engine.response.state, "normal")
         self.assertEqual((self.plc.get("level_source"), self.plc.get("burner_enable")), (0, 1), "the burner stays on")
 
     async def test_a_burner_stop_never_waits_for_a_reading(self) -> None:
         reading = await self.slow_look()
-        started = time.perf_counter()
-        self.assertEqual(await self.send(*STOP), 0)
-        self.assertLess(time.perf_counter() - started, 0.05)
+        self.assertEqual(await asyncio.wait_for(self.send(*STOP), 5), 0, "the reading is held, and the stop goes through")
         self.assertFalse(reading.done())
-        await reading
+        await self.arrive(reading)
 
     async def test_an_older_start_never_undoes_a_stop(self) -> None:
         """In every mode. Without Faultline, the two would have arrived in the right order."""
@@ -278,19 +314,19 @@ class Overlap(ProxyTest):
             self.proxy.engine.mode = mode
             with self.subTest("the start still waits for a reading", mode=mode):
                 reading = await self.slow_look()
-                start = asyncio.ensure_future(self.send(*START))
-                await asyncio.sleep(0.01)
+                start = await self.meanwhile(self.send(*START))
                 self.assertEqual(await self.send(*STOP), 0)
+                await self.arrive(reading)
                 self.assertEqual(await start, modbus.DEVICE_BUSY)
-                await reading
                 self.assertEqual(self.plc.get("burner_enable"), 0)
             with self.subTest("they cross on the way to the PLC", mode=mode):
-                self.wire.late = 0.1
+                gate = self.wire.start_gate = Gate()
                 start = asyncio.ensure_future(self.send(*START))
-                await asyncio.sleep(0.05)
+                await asyncio.wait_for(gate.reached.wait(), 10)
                 self.assertEqual(await self.send(*STOP), 0)
+                gate.opened.set()
                 self.assertEqual(await start, modbus.DEVICE_BUSY)
-                self.wire.late = 0
+                self.wire.start_gate = None
                 self.assertEqual(self.plc.get("burner_enable"), 0, "Faultline had to stop it once more")
             late = [e for e in self.records() if e.get("rule") == "S-03" and e["mode"] == mode]
             self.assertEqual([e["action"] for e in late], ["blocked"] * 2)
@@ -304,7 +340,7 @@ class Overlap(ProxyTest):
         await asyncio.sleep(0.2)
         started = time.perf_counter()
         self.assertEqual(await self.send(*STOP), 0)
-        self.assertLess(time.perf_counter() - started, 0.05)
+        self.assertLess(time.perf_counter() - started, 0.5, "all the messages together take many seconds")
         await asyncio.sleep(1)
         refused = [e for e in self.records() if e.get("source") == LAPTOP and e["action"] == "blocked"]
         self.assertTrue(5 < len(refused) < 20, len(refused))
@@ -389,14 +425,20 @@ class BrokenParts(ProxyTest):
         def crashes(*_: Any) -> None:
             raise ZeroDivisionError
 
-        def hangs(*_: Any) -> None:
-            time.sleep(0.5)
+        enough = threading.Event()
+        self.addCleanup(enough.set)
 
+        def hangs(*_: Any) -> None:
+            enough.wait(30)
+
+        policy = self.proxy.engine.policy
+        real = policy.timing.model_copy(update={"check_ms": 200})
+        self.proxy.engine.policy = policy.model_copy(update={"timing": real})
         for predict in (crashes, hangs):
             with self.subTest(predict.__name__):
                 self.proxy.predict, started = predict, time.perf_counter()
                 self.assertEqual(await self.send(1024, [1050]), modbus.DEVICE_BUSY)
-                self.assertLess(time.perf_counter() - started, 0.4)
+                self.assertLess(time.perf_counter() - started, 5, "it gives up after 200 ms, not after 30 seconds")
                 self.assertEqual(self.rules()[-1], "F-01")
                 self.assertEqual(await self.send(*STOP), 0, "but a stop needs no forecast")
                 self.assertEqual(self.plc.get("pressure_sp"), 10)
