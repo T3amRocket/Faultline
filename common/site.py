@@ -13,7 +13,7 @@ import os
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
@@ -59,11 +59,11 @@ class Site:
 
     @property
     def zones(self) -> dict[str, dict[str, Any]]:
-        return self.raw["zones"]
+        return cast(dict[str, dict[str, Any]], self.raw["zones"])
 
     @property
     def hosts(self) -> dict[str, dict[str, int]]:
-        return self.raw["hosts"]
+        return cast(dict[str, dict[str, int]], self.raw["hosts"])
 
     def address(self, host: str, zone: str) -> str:
         return f"{self.base}.{self.zones[zone]['net']}.{self.hosts[host][zone]}"
@@ -88,12 +88,12 @@ class Site:
         return self.names.get(address, "unknown")
 
     def label(self, host: str) -> str:
-        return self.raw["labels"].get(host, host)
+        return str(self.raw["labels"].get(host, host))
 
     # What the browser opens
     @property
     def browser_host(self) -> str:
-        return self.raw["browser"]["host"]
+        return str(self.raw["browser"]["host"])
 
     def browser_port(self, page: str) -> int:
         return int(self.raw["browser"][page]) + self.browser_offset
