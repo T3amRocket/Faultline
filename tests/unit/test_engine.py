@@ -4,17 +4,21 @@ import itertools
 import random
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from common import modbus as m
 from common.site import CONFIG
-from experiments.bench import Bench, random_command, view_of
+from experiments.bench import STEP_S, Bench, random_command, view_of
 from faultline.proxy import capture
-from faultline.proxy.engine import Engine, Override, PlcView
-from faultline.proxy.policy import parse_policy
+from faultline.proxy.engine import Engine, Override, PlcView, Turn
+from faultline.proxy.policy import Mode, parse_policy
+from faultline.proxy.response import State
 from faultline.proxy.rules import is_burner_stop
 from forensics.pcap import read_pcap
+from plc.softplc import SoftPlc
 
 STOP = m.parse_request(m.write_request(1028, [0]))
 
@@ -27,8 +31,9 @@ class BurnerStop(unittest.TestCase):
     """An approved screen can always stop the burner. No mode, state, limit or failure may prevent it."""
 
     def test_in_every_mode_and_state(self) -> None:
-        for mode, state in itertools.product(("off", "monitor", "protect"),
-                                             ("normal", "level_untrusted", "all_untrusted", "safe_stop")):
+        modes: tuple[Mode, ...] = ("off", "monitor", "protect")
+        states: tuple[State, ...] = ("normal", "level_untrusted", "all_untrusted", "safe_stop")
+        for mode, state in itertools.product(modes, states):
             with self.subTest(mode=mode, state=state):
                 bench = Bench(1, mode)
                 bench.run(1)
@@ -145,6 +150,69 @@ class FailSafe(unittest.TestCase):
         view = PlcView(**{**view_of(bench.plc).__dict__, "level": 0, "status": 2})
         for i in range(50):
             self.assertEqual(bench.engine.poll(view, bench.now + i / 5).events, [])
+
+
+class Gap(unittest.TestCase):
+    """For some seconds no readings arrive. That is no attack, but it must not hide one either."""
+
+    @staticmethod
+    def without_plc(bench: Bench, seconds: float) -> None:
+        """The PLC crashes and comes back with its burner off. The boiler goes on without it."""
+        for _ in range(round(seconds / STEP_S)):
+            bench.boiler.step(STEP_S)
+            bench.ticks += 1
+        bench.plc = SoftPlc()
+        bench.plc.handle(STOP)
+
+    def test_a_plc_restart_is_not_an_attack(self) -> None:
+        for seed, seconds, burner in itertools.product(range(1, 6), (2, 4, 8, 20, 90), (0, 1)):
+            with self.subTest(seed=seed, seconds=seconds, burner=burner):
+                bench = Bench(seed, "protect")
+                bench.run(30)
+                if not burner:
+                    bench.send(bench.hmi, 1028, [0])
+                    bench.run(3)
+                self.without_plc(bench, seconds)
+                bench.run(30)
+                self.assertEqual(rules_of(bench), [])
+                self.assertEqual(bench.engine.response.state, "normal")
+
+    def test_a_lie_after_a_gap_is_noticed(self) -> None:
+        """Only the connection to Faultline is cut, and the plant runs on. Meanwhile someone starts to lie."""
+        for seed, seconds in itertools.product(range(1, 6), (2, 4, 8, 20, 90)):
+            with self.subTest(seed=seed, seconds=seconds):
+                bench = Bench(seed, "protect")
+                bench.run(30)
+                with mock.patch.object(bench.engine, "poll", return_value=Turn()):
+                    bench.run(seconds)
+                bench.gateway.set_mode("bias", 1.5)
+                bench.run(10)
+                self.assertEqual(rules_of(bench)[:1], ["P-01"])
+
+    def test_a_lie_during_the_gap_is_noticed(self) -> None:
+        for seed in range(1, 6):
+            with self.subTest(seed=seed):
+                bench = Bench(seed, "protect")
+                bench.run(30)
+                bench.gateway.set_mode("bias", 1.5)
+                with mock.patch.object(bench.engine, "poll", return_value=Turn()):
+                    bench.run(8)
+                bench.run(3)
+                self.assertEqual(rules_of(bench)[:1], ["P-01"])
+
+    def test_a_known_liar_has_no_say_after_a_gap(self) -> None:
+        """Whatever the sensor says after the gap, the estimate must be the same."""
+        estimates = []
+        for lie in (5, 90):
+            bench = Bench(3, "protect")
+            bench.run(20)
+            bench.gateway.set_mode("bias", 1.5)
+            bench.run(8)
+            self.assertEqual(bench.engine.response.state, "level_untrusted")
+            assert bench.engine.view
+            bench.engine.poll(replace(bench.engine.view, level=lie), bench.now + 10)
+            estimates.append(bench.engine.slow.value)
+        self.assertEqual(*estimates)
 
 
 class Distrust(unittest.TestCase):
@@ -408,9 +476,11 @@ class Overrides(unittest.TestCase):
     def setUp(self) -> None:
         self.bench = Bench(1, "protect")
         self.bench.run(1)
-        self.allow = lambda **changes: self.bench.engine.overrides.append(Override(**{
-            "id": "7", "device": "hmi", "writes": {1024: 1600}, "expires": self.bench.now + 60, "requested_by": "olga",
-            "approved_by": "egon", **changes}))
+
+    def allow(self, **changes: Any) -> None:
+        fields: dict[str, Any] = {"id": "7", "device": "hmi", "writes": {1024: 1600}, "expires": self.bench.now + 60,
+                                  "requested_by": "olga", "approved_by": "egon", **changes}
+        self.bench.engine.overrides.append(Override(**fields))
 
     def test_exactly_this_command_exactly_once(self) -> None:
         self.allow()

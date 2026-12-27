@@ -21,9 +21,13 @@ def attack(number: int, name: str) -> dict[str, object]:
         watch.banners.clear()
         started = time.time()
         lab.post(f"/range/start/{name}").raise_for_status()
-        stack.wait_for(lambda: watch.trip, 50, 0.1)
+        stack.wait_for(lambda: watch.trip or "alarm" in watch.banners, 50, 0.1)
+        stack.wait_for(lambda: watch.trip, 2, 0.1)  # the screen can be a moment faster than the boiler's own report
         watch.stop()
-    result = {"trip": watch.trip, "after": round(watch.trip_at - started, 1), "banners": watch.banners,
+    # Now and then the PLC stops the burner a moment before the boiler's own safety device does. That is harm too.
+    # The warning must come first: the PLC also trips when it gets no readings, and that would prove nothing.
+    trip = watch.trip or ("plc_trip" if watch.banners[-2:] == ["warn", "alarm"] else None)
+    result = {"trip": trip, "after": round((watch.trip_at or time.time()) - started, 1), "banners": watch.banners,
               "level shown": watch.screen["values"]["level"], "real level": watch.real["level"],
               "alerts": [e["title"] for e in stack.events() if e["type"] == "alert"]}
     stack.delete()
@@ -37,7 +41,8 @@ class WithoutProtection(unittest.TestCase):
         for name, r in results.items():
             print(name, r)
             with self.subTest(name):
-                self.assertEqual(r["trip"], EXPECTED[name])
+                # The PLC cannot notice A1 and A2, because it believes the false readings.
+                self.assertIn(r["trip"], (EXPECTED[name], "plc_trip") if name in ("A3", "A6") else (EXPECTED[name],))
                 self.assertEqual(r["alerts"], [], "switched off means switched off")
         for name in ("A1", "A2"):
             with self.subTest(f"{name}: the operator screen says normal while the water runs low"):

@@ -138,7 +138,7 @@ class Policy(Part):
         return self
 
 
-class PlainYaml(yaml.SafeLoader):
+class PlainYaml(yaml.SafeLoader):  # type: ignore[misc]  # PyYAML comes without type information
     """YAML without two of its tricks. People approve what they read, so the text must mean what it says."""
 
     def compose_node(self, parent: yaml.Node | None, index: Any) -> yaml.Node | None:
@@ -151,7 +151,8 @@ class PlainYaml(yaml.SafeLoader):
         if len(set(names)) < len(names):  # YAML would silently take the last one
             twice = next(n for i, n in enumerate(names) if n in names[:i])
             raise PolicyError(f"this setting is there twice: {twice}")
-        return super().construct_mapping(node, deep)
+        settings: dict[Any, Any] = super().construct_mapping(node, deep)
+        return settings
 
 
 def parse_policy(text: str, known_devices: frozenset[str] | None = None) -> Policy:

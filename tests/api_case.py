@@ -18,7 +18,7 @@ import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from unittest import mock
 
 import httpx
@@ -85,6 +85,7 @@ class Tab:
 
 class ApiTest(unittest.IsolatedAsyncioTestCase):
     template: Path
+    passwords: ClassVar[dict[str, str]]
 
     @classmethod
     def setUpClass(cls) -> None:

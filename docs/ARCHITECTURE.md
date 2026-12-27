@@ -44,6 +44,8 @@ A burner stop skips all of this. It has its own connection to the PLC and waits 
 3. **Recordings** (`physics/replay.py`): real readings are noisy, so the same four values rarely appear twice. In a recording they appear again and again, always after the same time.
 4. **Layer 2, learned** (`physics/learning.py`): an Isolation Forest compares the last seconds with normal running. It only warns.
 
+If no readings arrive for a while, for example while the PLC restarts, Faultline works out how far the level can have moved in that time. A level inside that range is believed, and one outside it still raises the alarm.
+
 There are two estimators. The fast one catches sudden lies. The slow one catches patient ones, which would drag the fast one along.
 
 ## When readings cannot be trusted

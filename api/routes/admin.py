@@ -176,7 +176,8 @@ async def analytics(_: Me, app: App, days: int = Query(7, ge=1, le=90)) -> dict[
                         "AND type IN ('alert', 'response') AND severity <> 'info' AND time_ms >= ?", since)
     per_day = {str(first + timedelta(i)): {"blocked": 0, "contained": 0, "warned": 0} for i in range(days)}
     rules: dict[str, dict[str, Any]] = {}
-    techniques = {t: {"id": t, "name": name, "count": 0, "last_ms": None} for t, name in TECHNIQUES.items()}
+    techniques: dict[str, dict[str, Any]] = {
+        t: {"id": t, "name": name, "count": 0, "last_ms": None} for t, name in TECHNIQUES.items()}
     for e in events:
         day = per_day.get(str(datetime.fromtimestamp(e["time_ms"] / 1000).date()))
         kind = {"blocked": "blocked", "contained": "contained"}.get(e["action"], "warned")

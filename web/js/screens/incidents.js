@@ -78,6 +78,7 @@ export default function incidents(root, first) {
   /** On a wide screen an empty middle looks broken, so open the newest incident. */
   function openFirst() {
     if (!rows.length || !matchMedia(WIDE).matches) return false;
+    if (!location.hash.startsWith("#/incidents")) return false; // somebody went to another screen meanwhile
     location.replace(`#/incidents/${rows[0].id}`);
     return true;
   }

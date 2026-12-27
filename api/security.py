@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import os
+from typing import Any
 import secrets
 import time
 
@@ -47,7 +48,7 @@ def rights_of(roles: tuple[str, ...]) -> list[str]:
 
 MIN_LENGTH = 12
 # Argon2id is slow and needs 64 MB per guess, which makes guessing expensive.
-SETTINGS = {"length": 32, "iterations": 3, "lanes": 4, "memory_cost": 64 * 1024}
+SETTINGS: dict[str, Any] = {"length": 32, "iterations": 3, "lanes": 4, "memory_cost": 64 * 1024}
 
 
 def hash_password(password: str) -> str:

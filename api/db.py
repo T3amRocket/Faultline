@@ -48,7 +48,8 @@ class Database:
         return self._link.execute(sql, values).fetchall()
 
     def one(self, sql: str, *values: Any) -> Row | None:
-        return self._link.execute(sql, values).fetchone()
+        row: Row | None = self._link.execute(sql, values).fetchone()
+        return row
 
     def value(self, sql: str, *values: Any) -> Any:
         row = self.one(sql, *values)

@@ -398,8 +398,10 @@ class Packages(ApiTest):
         def remove(path: Path) -> None:
             path.unlink()
 
-        for name, change in {"manifest.sig": remove, "keys/hmi.public.pem": remove, "incident.json": remove,
-                             "manifest.json": lambda p: p.write_bytes(b"[]")}.items():
+        changes: dict[str, Callable[[Path], object]] = {
+            "manifest.sig": remove, "keys/hmi.public.pem": remove, "incident.json": remove,
+            "manifest.json": lambda p: p.write_bytes(b"[]")}
+        for name, change in changes.items():
             folder = await self.unpack()
             change(folder / name)
             with self.subTest(name), contextlib.redirect_stdout(io.StringIO()) as out:
@@ -574,7 +576,7 @@ class FourEyes(ApiTest):
 
     async def test_only_blocked_forecasts_can_be_overridden(self) -> None:
         for fields in ({"rule": "R-03"}, {"action": "would_block"}, {"after": -3600}):
-            seq = self.alert(**fields)  # type: ignore[arg-type]
+            seq = self.alert(**fields)
             reply = await self.ask("operator", "POST", "/overrides", {"seq": seq, "reason": "Let me through"})
             self.assertIn(reply.status_code, (404, 409), fields)
 
@@ -749,7 +751,10 @@ class Shell(ApiTest):
             work = asyncio.ensure_future(notifier.run())
             for _ in range(3):
                 self.alert()
-            await asyncio.sleep(0.05)
+            for _ in range(200):  # up to ten seconds, on a busy computer
+                await asyncio.sleep(0.05)
+                if len([m for m in delivered if m["record"]["stream"] == "proxy"]) >= 3:
+                    break
             self.assertFalse(work.done())
             work.cancel()
         self.assertEqual(len([m for m in delivered if m["record"]["stream"] == "proxy"]), 3)

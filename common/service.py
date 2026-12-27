@@ -8,7 +8,6 @@ import hmac
 import json
 import logging
 import logging.handlers
-import os
 import sys
 from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
@@ -19,6 +18,11 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from common.keys import ensure_keys, secret
 from common.site import Site, data_dir
+
+
+# How long an unused connection stays open. Our own clients drop theirs after 5 seconds. It must be longer here:
+# otherwise a request can arrive just when the server hangs up, and fails.
+KEEP_OPEN_S = 30
 
 
 class JsonLines(logging.Formatter):
@@ -103,10 +107,11 @@ class Service:
         """Serve a web app inside this process. Returns once it is listening."""
         # No proxy_headers: with them, a caller could name any address as its own (see Guard).
         config = uvicorn.Config(app, host=host, port=port, log_level="warning", access_log=False, lifespan="off",
-                                proxy_headers=False, server_header=False, timeout_graceful_shutdown=2, ws_max_size=65536)
+                                proxy_headers=False, server_header=False, timeout_graceful_shutdown=2, ws_max_size=65536,
+                                timeout_keep_alive=KEEP_OPEN_S)
         server = QuietServer(config)
         task = self.servers[server] = self.spawn(server.serve())
-        while not server.started and not task.done():
+        while not server.started and not task.done():  # noqa: ASYNC110 (uvicorn offers only this flag, no event)
             await asyncio.sleep(0.02)
 
     async def finish(self) -> None:
@@ -137,7 +142,7 @@ def launcher_gone() -> bool:
     read looks simpler, but on Windows it stops other libraries from loading:
     scikit-learn hung here until the read ended.
     """
-    if os.name == "nt":
+    if sys.platform == "win32":
         import ctypes
         import msvcrt
 

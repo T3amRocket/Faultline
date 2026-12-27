@@ -240,9 +240,9 @@ class Journal:
             if time.monotonic() - since >= older_than_s:
                 del self._repeats[key]
                 if again:
-                    fields = {k: v for k, v in event.items() if k not in ("v", "time", "time_ms")}
+                    fields: dict[str, Any] = {k: v for k, v in event.items() if k not in ("v", "time", "time_ms")}
                     text = f"{event['message']} The same happened {again} more time{'s' * (again > 1)} within a minute."
-                    self.add(make_event(**fields | {"message": text[:2000]}))
+                    self.add(make_event(**{**fields, "message": text[:2000]}))
 
     def flush(self) -> None:
         while self.waiting:

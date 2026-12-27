@@ -96,9 +96,10 @@ class Zones(unittest.IsolatedAsyncioTestCase):
             url = f"http://{site.address(host, zone)}:{site.port(service)}{path}"
             for source, token in (("127.0.0.1", self.stack.token), (site.address("api", "attack"), "wrong"),
                                   (site.address("hmi", "ops"), self.stack.token)):
-                transport = httpx.HTTPTransport(local_address=source)
-                with self.subTest(url, source=source), httpx.Client(transport=transport, trust_env=False) as client:
-                    reply = client.post(url, headers={"authorization": f"Bearer {token}"}, json={})
+                transport = httpx.AsyncHTTPTransport(local_address=source)
+                with self.subTest(url, source=source):
+                    async with httpx.AsyncClient(transport=transport, trust_env=False) as client:
+                        reply = await client.post(url, headers={"authorization": f"Bearer {token}"}, json={})
                     self.assertIn(reply.status_code, (401, 403), reply.text)
 
     async def test_the_simulation_takes_only_what_it_knows(self) -> None:

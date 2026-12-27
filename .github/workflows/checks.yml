@@ -52,7 +52,8 @@ jobs:
       - name: Security mistakes in the code
         run: bandit -q -ll -c pyproject.toml -r .
       - name: Known vulnerabilities in the packages, and a list of all parts (SBOM)
-        run: pip-audit -r requirements.txt -f cyclonedx-json -o sbom.json
+        # The one exception has no fixed version yet. SECURITY.md says why it does not affect Faultline.
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940 -f cyclonedx-json -o sbom.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
@@ -68,6 +69,14 @@ jobs:
         with:
           fetch-depth: 0   # the whole history, because a deleted secret is still in it
           persist-credentials: false
-      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0
+      # The program itself, not the ready-made action: that one fails on the first push of a repository,
+      # and it asks organizations for a licence key. The checksum makes sure that it is the expected file.
+      - name: Look for passwords and keys in every commit
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  gitleaks.tar.gz" | sha256sum --check
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1 .

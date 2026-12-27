@@ -242,7 +242,8 @@ class FirstStop(unittest.TestCase):
                     stack.launcher.stop(name, gently=False)
                     stack.launcher.start(name, again=True)
                     self.assertTrue(stack.wait_for(stack.launcher.children[name].ready.is_set, 20))
-                    self.assertTrue(stack.wait_for(lambda: self.fresh(proxy), 10))
+                    beats: set[int] = set()
+                    self.assertTrue(stack.wait_for(lambda beats=beats: self.reads_again(proxy, beats), 10))
                     reply = operator.post("/hmi/command", json={"settings": {"burner_enable": 1}})
                     self.assertEqual(reply.status_code, 200, reply.text)
                     self.assertTrue(stack.wait_for(lambda: watch.real["burner"] > 10, 8, 0.1))
@@ -252,16 +253,21 @@ class FirstStop(unittest.TestCase):
             watch.stop()
 
     @staticmethod
-    def fresh(proxy: httpx.Client) -> bool:
+    def reads_again(proxy: httpx.Client, beats: set[int]) -> bool:
+        """After a quick restart, the last reading from before it still counts as fresh for a moment.
+        So wait until the heartbeat of the PLC moves: only a new reading can do that."""
         with contextlib.suppress(httpx.TransportError):  # it is still starting
             state = proxy.get("/live").json()["state"]
-            return bool(state["plc_answers"] and state["fresh"])
-        return False
+            if state["plc_answers"] and state["fresh"]:
+                beats.add(state["reported"]["heartbeat"])
+        return len(beats) > 1
 
 
 @contextlib.contextmanager
 def locked(files: list[Path]) -> Iterator[None]:
     """Hold files the way some backup programs do: others may read them, but not write."""
+    if sys.platform != "win32":
+        raise OSError("only Windows locks files like this")
     read, share_read, open_existing = 0x80000000, 1, 3
     kernel = ctypes.WinDLL("kernel32")
     kernel.CreateFileW.restype = ctypes.c_void_p
@@ -292,6 +298,8 @@ class LockedEvidence(unittest.TestCase):
                 self.assertEqual(stack.launcher.watch(), [], "no service gave up")
             self.assertTrue(stack.wait_for(lambda: not proxy.get("/live").json()["state"]["unwritten"], 5))
             self.assertEqual([e["title"] for e in stack.events()][-2:], ["Dangerous command", "Evidence was written late"])
+            self.assertTrue(stack.wait_for(  # the operator screen writes its own records, a moment later
+                lambda: stack.events("hmi")[-1]["title"] == "Evidence was written late", 10))
             self.assertEqual([e["title"] for e in stack.events("hmi")][-4:], [
                 "Operator command", "Command refused", "Operator command", "Evidence was written late"])
             self.assertTrue(stack.verify("proxy").ok and stack.verify("hmi").ok)

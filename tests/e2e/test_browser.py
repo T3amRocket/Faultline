@@ -20,6 +20,7 @@ class BrowserCase(unittest.TestCase):
 
     number: ClassVar[int]
     stack: ClassVar[Stack]
+    passwords: ClassVar[dict[str, str]]
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -322,8 +323,13 @@ class Investigating(BrowserCase):
             page.click("Evidence package (ZIP)")
             self.assertTrue(page.sees("analyst exported the evidence package"))
             page.click("All records (JSON)")
-            self.assertTrue(self.stack.wait_for(lambda: len(page.downloads()) == 3, 5))
-            files = {name.split(".")[-1]: content for name, content in page.downloads().items()}
+            files: dict[str, bytes] = {}
+
+            def all_saved() -> bool:  # by kind, because some browsers add a file of their own (downloads.htm)
+                files.update({name.split(".")[-1]: content for name, content in page.downloads().items()})
+                return {"pdf", "zip", "jsonl"} <= files.keys()
+
+            self.assertTrue(self.stack.wait_for(all_saved, 20), list(files))
             self.assertEqual((files["pdf"][:4], files["zip"][:4]), (b"%PDF", b"PK\x03\x04"))
             self.assertIn("C-01", [json.loads(line).get("rule") for line in files["jsonl"].splitlines()])
         with self.subTest("a change in a capture is noticed"):
@@ -337,6 +343,16 @@ class Investigating(BrowserCase):
             self.assertTrue(page.sees("The evidence was changed"))
             self.assertIn(capture.name, page.js("document.querySelector('.tag.critical').parentElement.innerText"))
         self._change_person("admin")
+        with self.subTest("a list that loads slowly does not pull people back to it"):
+            self.open("truth")
+            page.js("""(() => { const real = window.fetch; window.fetch = async (...a) => {
+                if (String(a[0]?.url ?? a[0]).includes("/incidents?")) await new Promise((go) => setTimeout(go, 1500));
+                return real(...a); }; })()""")
+            page.js("location.hash = '#/incidents'")
+            self.assertTrue(page.wait("document.querySelector('.inbox')"))
+            self.open("assets")
+            time.sleep(2)
+            self.assertEqual(page.js("location.hash"), "#/assets")
         with self.subTest("a device gets a name and a note"):
             self.open("assets")
             page.click("Describe Attack lab")

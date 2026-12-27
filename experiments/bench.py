@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import random
 from collections.abc import Iterator, Sequence
+from typing import Any
 
 from attacks.scenarios import Attack, Tools
 from common.modbus import ModbusError, Request, parse_request, read_request, write_request
@@ -38,7 +39,8 @@ class Bench:
         self.hmi, self.lab = site.address("hmi", "ops"), site.address("attack_lab", "ops")
         self.boiler, self.gateway, self.plc = Boiler(seed), Gateway(), SoftPlc()
         self.engine = Engine(parse_policy(text), policy_hash(text), ShadowNumbers.load(), site, mode)
-        self.now, self.ticks, self.events = START, 0, []
+        self.now, self.ticks = START, 0
+        self.events: list[dict[str, Any]] = []
 
     @property
     def elapsed(self) -> float:
