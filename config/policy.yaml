@@ -1,0 +1,43 @@
+# The security policy Faultline starts with. After that, changes are proposed in
+# the web app and approved by a second person.
+
+name: Standard boiler policy
+starting_mode: protect       # off, monitor or protect
+
+devices:                     # names from config/site.yaml
+  - {name: hmi, rights: [read, write]}
+
+function_codes: [3, 4, 6, 16]
+writable: {from: 1024, to: 1028}
+protected: {from: 1029, to: 1031}   # only Faultline itself writes these
+
+# R-06 rejects impossible values. It does not try to spot dangerous ones: that
+# depends on the state of the plant, and is the consequence engine's job.
+value_limits:                # in real units
+  pressure_sp: [0, 20]
+  level_sp: [0, 100]
+  feed_mode: [0, 1]
+  feed_manual: [0, 100]
+  burner_enable: [0, 1]
+
+scan: {window_s: 10, max_addresses: 20, max_function_codes: 3, max_exceptions: 5}
+write_rate: {window_s: 10, max_writes: 10}
+connections: {per_device: 5, total: 20, reserved_for_approved: 5}
+timing: {check_ms: 200, frame_s: 5, state_age_s: 1.0, plc_reply_s: 1.0}
+
+physics:                     # two estimators: one for sudden lies, one for patient ones
+  model_error: 0.1           # our boiler numbers may be 10 % off
+  fast: {gain: 0.05, threshold: 4.0, hold_s: 1.0}
+  slow: {gain: 0.005, threshold: 4.0, hold_s: 1.0}
+
+replay: {memory_s: 600, window_s: 3.0, share: 0.4, frozen_s: 2.0}
+
+consequence:
+  horizon_s: 300             # how far ahead to look
+  demand_spread: 5           # also try steam demand this much higher and lower
+  level_margin: 2.0          # act slightly before the real limits
+  pressure_margin: 0.3
+
+response: {untrusted_timeout_s: 120}
+
+learning: {enabled: true, consecutive: 5}   # layer 2. It warns and never blocks

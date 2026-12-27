@@ -1,0 +1,24 @@
+# What Faultline believes about the boiler.
+#
+# The simulated boiler uses numbers that differ from these by 5 to 10 % (see
+# plant/model.py). If both sides matched exactly, the physics check would look
+# excellent and prove nothing.
+#
+# These values make a demo quick to watch. They do not describe a real boiler.
+
+level_rate: 0.028        # % level per second, for each % that feed exceeds steam
+pressure_rate: 0.006     # bar per second, for each % that burner exceeds steam
+valve_lag_s: 2.0         # the feed valve needs about this long to move
+burner_lag_s: 1.0
+steam_valve_lag_s: 8.0   # the main steam valve closes when the burner goes out
+
+normal: {level: 50, pressure: 10, flow: 50}
+
+trips:                   # the boiler's own safety device acts here
+  low_water: 15          # %, while the burner is on
+  high_water: 90         # %
+  high_pressure: 14      # bar
+
+control:                 # what the PLC program does, needed to predict it
+  level_gain: 15
+  pressure_gain: 10

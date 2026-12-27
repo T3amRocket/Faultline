@@ -1,0 +1,35 @@
+# The shared register map. Never write an address anywhere else in the code.
+#
+# Registers hold whole numbers from 0 to 65535. Real values are multiplied by
+# "scale" first: 50.25 % is stored as 5025, and 10 bar as 1000.
+# All PLC registers are holding registers, read with function code 3.
+#
+# "label" is how people read it. "words" replaces the numbers 0, 1, 2 with words.
+
+plc:
+  level:              {address: 0,    scale: 100, unit: "%", writer: plc, label: level}
+  pressure:           {address: 1,    scale: 100, unit: bar, writer: plc, label: pressure}
+  steam_flow:         {address: 2,    scale: 100, unit: "%", writer: plc, label: steam flow}
+  feed_flow:          {address: 3,    scale: 100, unit: "%", writer: plc, label: feed water flow}
+  feed_valve_cmd:     {address: 4,    scale: 100, unit: "%", writer: plc, label: feed valve}
+  burner_cmd:         {address: 5,    scale: 100, unit: "%", writer: plc, label: burner power}
+  status:             {address: 6,    scale: 1,   unit: "",  writer: plc, label: PLC status, words: [running, tripped, starting]}
+  heartbeat:          {address: 7,    scale: 1,   unit: "",  writer: plc, label: PLC heartbeat}
+  pressure_sp:        {address: 1024, scale: 100, unit: bar, writer: hmi, label: pressure setpoint}
+  level_sp:           {address: 1025, scale: 100, unit: "%", writer: hmi, label: level setpoint}
+  feed_mode:          {address: 1026, scale: 1,   unit: "",  writer: hmi, label: feed valve control, words: [automatic, manual]}
+  feed_manual:        {address: 1027, scale: 100, unit: "%", writer: hmi, label: manual valve position}
+  burner_enable:      {address: 1028, scale: 1,   unit: "",  writer: hmi, label: burner, words: ["stop", run]}
+  level_source:       {address: 1029, scale: 1,   unit: "",  writer: faultline, label: level source, words: [sensor, estimate]}
+  level_estimate:     {address: 1030, scale: 100, unit: "%", writer: faultline, label: level estimate}
+  estimate_heartbeat: {address: 1031, scale: 1,   unit: "",  writer: faultline, label: estimate counter}
+
+# The boiler and the gateway share this small map on the field network.
+field_input:          # read with function code 4
+  level:      {address: 0, scale: 100, unit: "%"}
+  pressure:   {address: 1, scale: 100, unit: bar}
+  steam_flow: {address: 2, scale: 100, unit: "%"}
+  feed_flow:  {address: 3, scale: 100, unit: "%"}
+field_holding:        # written with function code 16
+  feed_valve_cmd: {address: 0, scale: 100, unit: "%"}
+  burner_cmd:     {address: 1, scale: 100, unit: "%"}

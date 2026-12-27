@@ -1,0 +1,52 @@
+# The site map: where each device lives, and who may talk to whom.
+#
+# Faultline runs without Docker. Each device gets its own loopback address, one
+# for every zone it belongs to. Addresses starting with 127 never leave this
+# computer, so no attack script can ever reach a real machine.
+
+base: "127.10"        # tests use another base, so two copies can run side by side
+modbus_port: 502      # the real Modbus/TCP port
+
+zones:
+  ops:     {net: 1, label: Operations, trust: low,        purpose: "Operator screen, and anything else plugged in beside it"}
+  control: {net: 2, label: Control,    trust: high,       purpose: The PLC. Faultline is the only way in}
+  field:   {net: 3, label: Field,      trust: high,       purpose: Sensors and valves}
+  mgmt:    {net: 8, label: Management, trust: restricted, purpose: "Policy, live state and events"}
+  attack:  {net: 9, label: Attack,     trust: simulation, purpose: Stands in for a device that has been hacked}
+
+hosts:                # device: {zone: last number of its address}
+  hmi:        {ops: 10, attack: 10}
+  faultline:  {ops: 20, control: 20, mgmt: 20}
+  attack_lab: {ops: 66, attack: 66}
+  plc:        {control: 10, field: 10}
+  gateway:    {field: 20, attack: 20}
+  plant:      {field: 30, attack: 30}
+  api:        {mgmt: 30, attack: 30}
+
+labels:
+  hmi: Operator screen
+  faultline: Faultline
+  attack_lab: Attack lab
+  plc: Boiler PLC
+  gateway: Field gateway
+  plant: Boiler
+  api: Faultline API
+
+# The only conversations allowed. Each service checks this list before it reads
+# a single byte, and refuses everyone else.
+conduits:
+  - {zone: ops,     from: hmi,        to: faultline,  service: modbus}
+  - {zone: ops,     from: attack_lab, to: faultline,  service: modbus}
+  - {zone: control, from: faultline,  to: plc,        service: modbus}
+  - {zone: field,   from: plc,        to: gateway,    service: modbus}
+  - {zone: field,   from: gateway,    to: plant,      service: modbus}
+  - {zone: mgmt,    from: api,        to: faultline,  service: control}
+  - {zone: attack,  from: api,        to: attack_lab, service: control}
+  - {zone: attack,  from: attack_lab, to: gateway,    service: tamper}
+  - {zone: attack,  from: attack_lab, to: hmi,        service: implant}
+  - {zone: attack,  from: attack_lab, to: plant,      service: sim}
+
+service_ports: {control: 8421, tamper: 8422, implant: 8423, sim: 8425}
+
+# What the browser opens. Only this computer can reach these.
+browser: {host: 127.0.0.1, web: 8410, hmi: 8411, truth: 8412}
