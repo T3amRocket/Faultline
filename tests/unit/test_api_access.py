@@ -43,7 +43,7 @@ class WhoMayDoWhat(ApiTest):
         words = {"attack": "A1", "decision": "reject", "channel": "webhook", "address": "127.0.0.1", "file": "x.pcap"}
         checked = 0
         for route in ROUTES:
-            rights = [part.call.right for part in route.dependant.dependencies if hasattr(part.call, "right")]
+            rights = [part.call.right for part in route.dependant.dependencies if part.call and hasattr(part.call, "right")]
             if not rights:
                 continue
             path = re.sub(r"\{(.*?)\}", lambda m: words.get(m.group(1), "999"), route.path)
@@ -242,8 +242,8 @@ class WebFiles(ApiTest):
         opened: list[str] = []
 
         def look_up(path: str, **_: bool) -> str:
-            opened.append(path)
-            return os.path.abspath(path)
+            opened.append(os.path.abspath(path))
+            return opened[-1]
 
         for path in ("/%5C%5Cserver%5Cshare%5Cx", "/js/%5C%5Cserver%5Cshare%5Cx", "//server/share/x",
                      "/C:%5CWindows%5Cwin.ini", "/C:/Windows/win.ini", "/..%5C..%5CREADME.md", "/%2e%2e/%2e%2e/README.md",
@@ -252,7 +252,7 @@ class WebFiles(ApiTest):
                 reply = await self.browser().get(path)
             self.assertEqual(reply.status_code, 404, path)
             for place in opened:
-                self.assertTrue(os.path.abspath(place).startswith(str(ROOT)), f"{path} opened {place}")
+                self.assertTrue(place.startswith(str(ROOT)), f"{path} opened {place}")
 
 
 class Accounts(ApiTest):

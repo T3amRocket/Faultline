@@ -1,6 +1,7 @@
 """Every way of changing evidence that we could think of must show up."""
 
 import io
+import contextlib
 import json
 import logging
 import os
@@ -71,7 +72,7 @@ class Evidence(unittest.TestCase):
     def store(self, lines: list[bytes]) -> None:
         chain.segments(self.folder)[0].write_bytes(b"".join(lines))
 
-    def rebuilt(self, change: Callable[[dict], None]) -> list[bytes]:
+    def rebuilt(self, change: Callable[[dict[str, Any]], None]) -> list[bytes]:
         """What a clever attacker does: change a record, then recalculate every hash after it."""
         previous, out = chain.START, []
         for line in self.lines():
@@ -228,9 +229,10 @@ class Evidence(unittest.TestCase):
         self.assertEqual(self.check().first_broken, 37)
 
     def test_a_failed_write_leaves_nothing_behind(self) -> None:
-        faults = {"half a line": mock.patch.object(os, "fsync", half_a_line),
-                  "the disk is gone": mock.patch.object(os, "fsync", lost_disk),
-                  "no error, but not everything was written": mock.patch.object(Path, "open", on_a_full_disk)}
+        faults: dict[str, contextlib.AbstractContextManager[Any]] = {
+            "half a line": mock.patch.object(os, "fsync", half_a_line),
+            "the disk is gone": mock.patch.object(os, "fsync", lost_disk),
+            "no error, but not everything was written": mock.patch.object(Path, "open", on_a_full_disk)}
         for number, (name, fault) in enumerate(faults.items(), 121):
             with self.subTest(name):
                 with fault, self.assertRaises(OSError):

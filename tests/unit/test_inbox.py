@@ -61,13 +61,17 @@ class Following(unittest.TestCase):
         def cut(path: Path, lines: int) -> None:
             path.write_bytes(b"".join(path.read_bytes().splitlines(keepends=True)[:lines]))
 
+        def first_and_newest(files: list[Path]) -> None:
+            files[0].unlink()
+            cut(files[-1], 1)
+
         def everything(files: list[Path]) -> None:
             for path in files:
                 path.unlink()
 
         cases = {"the newest record": lambda files: cut(files[-1], 1),
                  "the newest file": lambda files: files[-1].unlink(),
-                 "the first file and the newest record": lambda files: (files[0].unlink(), cut(files[-1], 1)),
+                 "the first file and the newest record": first_and_newest,
                  "everything": everything}
         for name, delete in cases.items():
             for restarted in (False, True):

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import ClassVar
 
 from common.registers import plc_registers
 from common.site import CONFIG
@@ -80,7 +81,8 @@ class Replay(unittest.TestCase):
 class Forecasts(unittest.TestCase):
     def test_the_guides_examples(self) -> None:
         """The same command can be harmless or dangerous. Only the state decides."""
-        cases = {"16 bar": ({"pressure_sp": 16}, "block"), "12 bar": ({"pressure_sp": 12}, "allow"),
+        cases: dict[str, tuple[dict[str, float], str]] = {
+                 "16 bar": ({"pressure_sp": 16}, "block"), "12 bar": ({"pressure_sp": 12}, "allow"),
                  "just over the trip": ({"pressure_sp": 14.1}, "block"),
                  "manual, valve shut": ({"feed_mode": 1}, "block"),
                  "manual, valve at demand": ({"feed_mode": 1, "feed_manual": 50}, "warn"),
@@ -171,6 +173,8 @@ class Forecasts(unittest.TestCase):
 
 
 class Learned(unittest.TestCase):
+    learner: ClassVar[Learner]
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.learner = Learner(load_normal(CONFIG / "normal_windows.csv"), consecutive=5)

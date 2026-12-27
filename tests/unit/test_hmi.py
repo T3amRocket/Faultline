@@ -157,7 +157,7 @@ class Banner(unittest.TestCase):
         normal = {"status": 0, "burner_enable": 1, "level": 50, "pressure": 10}
         for change, text in (({}, "All normal"), ({"status": 2}, "The controller is starting"), ({"status": 1}, "Boiler tripped"),
                              ({"burner_enable": 0}, "Burner stopped"), ({"level": 30}, "Check level and pressure")):
-            self.assertEqual(hmi.banner(normal | change)["text"], text)
+            self.assertEqual(hmi.banner({**normal, **change})["text"], text)
         self.assertEqual(hmi.banner(None)["text"], "No connection to the controller")
 
 
