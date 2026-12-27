@@ -64,7 +64,7 @@ class Attack(ABC):
     @abstractmethod
     async def start(self, t: Tools) -> None: ...
 
-    async def stop(self, t: Tools) -> None:
+    async def stop(self, t: Tools) -> None:  # noqa: B027 (optional on purpose: many attacks leave nothing to put back)
         """Put things back. Attacks that change something override this."""
 
     @classmethod
