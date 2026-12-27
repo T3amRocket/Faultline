@@ -18,7 +18,8 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         self.enterContext(mock.patch.dict("os.environ", {"FAULTLINE_DATA": folder}))
         self.service, self.turns = Service("test_service"), 0
         self.service.log.handlers.pop()  # nothing on the screen
-        self.addCleanup(lambda: [h.close() for h in self.service.log.handlers])
+        for handler in self.service.log.handlers:
+            self.addCleanup(handler.close)
         self.log = Path(folder) / "logs" / "test_service.log"
 
     async def test_one_failure_is_forgiven(self) -> None:
@@ -46,18 +47,20 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         started = []
 
         async def work() -> None:
-            started.append(time.monotonic())
-            await asyncio.sleep(0.1 if len(started) == 1 else 0)
+            started.append(time.perf_counter())
+            await asyncio.sleep(0.5 if len(started) == 1 else 0)
             if len(started) == 5:
                 self.service.stop.set()
 
-        await self.service.every(0.02, work)
+        # Before Python 3.13, the clock on Windows moves in steps of about 16 ms. The beat must be much longer than that.
+        await self.service.every(0.1, work)
         pauses = [b - a for a, b in zip(started[1:], started[2:], strict=False)]
-        self.assertGreater(min(pauses), 0.005, "after a slow turn, the missed ones are skipped")
+        self.assertGreater(min(pauses), 0.05, "after a slow turn, the missed ones are skipped")
 
 
 class WhoMayCall(unittest.IsolatedAsyncioTestCase):
-    async def answers(self, kind: str, caller: str = "127.10.4.1", token: str = "secret", host: str = "127.0.0.1:8411") -> list:
+    async def answers(self, kind: str, caller: str = "127.10.4.1", token: str = "secret",
+                      host: str = "127.0.0.1:8411") -> list[Any]:
         async def app(_scope: Any, _receive: Any, send: Any) -> None:
             await send("the app")
 
