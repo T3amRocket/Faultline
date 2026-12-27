@@ -8,6 +8,7 @@ profile, so it never sees anybody's own cookies.
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import os
 import shutil
@@ -24,6 +25,8 @@ PLACES = (*(Path(os.environ.get(v, "")) / p for v in ("PROGRAMFILES", "PROGRAMFI
             for p in ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe")),
           Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"))
 NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge")
+START_S = 60  # a new browser takes its time on a busy computer, above all when several start at once
+PATIENCE_S = 30  # how long to wait for something on the page. Only a failure ever takes this long
 OPTIONS = ("--headless=new", "--remote-debugging-port=0", "--no-first-run", "--disable-background-networking",
            "--disable-component-update", "--disable-sync", "--disable-extensions", "--hide-scrollbars", "about:blank")
 
@@ -56,21 +59,30 @@ class Page:
         self.profile = tempfile.mkdtemp(prefix="faultline-browser-")
         self.process = subprocess.Popen([str(installed()), f"--user-data-dir={self.profile}", *OPTIONS],
                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        port_file, end = Path(self.profile) / "DevToolsActivePort", time.monotonic() + 30
-        while not (port_file.exists() and "\n" in port_file.read_text()):
-            if time.monotonic() > end:
-                self.__exit__()
-                raise RuntimeError("the browser did not start")
-            time.sleep(0.05)
-        port = port_file.read_text().split("\n")[0]
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=10) as reply:
-            address = next(p["webSocketDebuggerUrl"] for p in json.load(reply) if p["type"] == "page")
-        self.socket = connect(address, max_size=None, proxy=None)
-        for part in ("Page", "Runtime", "Log"):
-            self.call(f"{part}.enable")
-        self.resize(*self.size)
-        self.call("Browser.setDownloadBehavior", behavior="allow", downloadPath=str(Path(self.profile) / "saved"))
+        try:
+            self.socket = connect(self._address(), max_size=None, proxy=None, open_timeout=START_S,
+                                  ping_interval=None)  # a busy browser is not a dead one
+            for part in ("Page", "Runtime", "Log"):
+                self.call(f"{part}.enable")
+            self.resize(*self.size)
+            self.call("Browser.setDownloadBehavior", behavior="allow", downloadPath=str(Path(self.profile) / "saved"))
+        except BaseException:
+            self.__exit__()  # nobody else stops the browser when `with` never begins
+            raise
         return self
+
+    def _address(self) -> str:
+        """Where the page can be steered. Asks again until the browser has started and answers."""
+        port_file, end = Path(self.profile) / "DevToolsActivePort", time.monotonic() + START_S
+        while time.monotonic() < end:
+            with contextlib.suppress(OSError, ValueError):  # not there yet, or too busy to answer
+                port = port_file.read_text().split("\n")[0]
+                with urllib.request.urlopen(f"http://127.0.0.1:{int(port)}/json/list", timeout=10) as reply:
+                    for page in json.load(reply):
+                        if page["type"] == "page":
+                            return str(page["webSocketDebuggerUrl"])
+            time.sleep(0.05)
+        raise RuntimeError("the browser did not start")
 
     def __exit__(self, *_: object) -> None:
         self.process.kill()
@@ -110,7 +122,7 @@ class Page:
     def go(self, url: str) -> None:
         self.call("Page.navigate", url=url)
 
-    def wait(self, expression: str, seconds: float = 10) -> bool:
+    def wait(self, expression: str, seconds: float = PATIENCE_S) -> bool:
         """Until the expression is true. Returns False when the time is up."""
         end = time.monotonic() + seconds
         while time.monotonic() < end:
@@ -119,7 +131,7 @@ class Page:
             time.sleep(0.05)
         return False
 
-    def sees(self, text: str, seconds: float = 10) -> bool:
+    def sees(self, text: str, seconds: float = PATIENCE_S) -> bool:
         return self.wait(f"document.body?.innerText.includes({json.dumps(text)})", seconds)
 
     @property
@@ -143,7 +155,7 @@ class Page:
             time.sleep(0.05)
         raise AssertionError(f"nobody can click on {what!r}. The page says:\n{self.text[:1500]}")
 
-    def click(self, what: str, seconds: float = 10) -> None:
+    def click(self, what: str, seconds: float = PATIENCE_S) -> None:
         """A real mouse click. `what` is a visible text or label, or a CSS selector (starting with . # [ or dialog)."""
         x, y = self._spot(what, seconds)
         for kind in ("mousePressed", "mouseReleased"):
@@ -163,8 +175,9 @@ class Page:
             self.call("Input.dispatchKeyEvent", type=kind, key=name, windowsVirtualKeyCode=code, text=text)
 
     def downloads(self) -> dict[str, bytes]:
-        """The files that this page has saved, by name."""
-        return {p.name: p.read_bytes() for p in Path(self.profile, "saved").glob("*") if p.suffix != ".crdownload"}
+        """The files that this page has saved, by name. Without those that are still being written."""
+        return {p.name: p.read_bytes() for p in Path(self.profile, "saved").glob("*")
+                if p.suffix not in (".crdownload", ".tmp")}
 
     # ---- how it looks
     def resize(self, width: int, height: int, scale: float = 1) -> None:
