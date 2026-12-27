@@ -262,6 +262,8 @@ class FirstStop(unittest.TestCase):
 @contextlib.contextmanager
 def locked(files: list[Path]) -> Iterator[None]:
     """Hold files the way some backup programs do: others may read them, but not write."""
+    if sys.platform != "win32":
+        raise OSError("only Windows locks files like this")
     read, share_read, open_existing = 0x80000000, 1, 3
     kernel = ctypes.WinDLL("kernel32")
     kernel.CreateFileW.restype = ctypes.c_void_p
