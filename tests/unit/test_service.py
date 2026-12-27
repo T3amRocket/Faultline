@@ -1,0 +1,82 @@
+"""What every service shares: repeated work, and a loud end when something breaks."""
+
+import asyncio
+import logging
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from common.service import Guard, Service
+
+
+class ServiceTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(mock.patch.dict("os.environ", {"FAULTLINE_DATA": folder}))
+        self.service, self.turns = Service("test_service"), 0
+        self.service.log.handlers.pop()  # nothing on the screen
+        self.addCleanup(lambda: [h.close() for h in self.service.log.handlers])
+        self.log = Path(folder) / "logs" / "test_service.log"
+
+    async def test_one_failure_is_forgiven(self) -> None:
+        async def work() -> None:
+            self.turns += 1
+            if self.turns % 10:  # nine failures in a row, then a good turn, again and again
+                raise PermissionError("a virus scanner reads the file right now")
+            if self.turns == 30:
+                self.service.stop.set()
+
+        await self.service.every(0, work)
+        self.assertEqual(self.turns, 30)
+        self.assertIn("a virus scanner", self.log.read_text(encoding="utf-8"))
+
+    async def test_ten_failures_in_a_row_end_the_service(self) -> None:
+        async def work() -> None:
+            self.turns += 1
+            raise OSError("the disk is gone")
+
+        self.service.spawn(self.service.every(0, work))
+        await asyncio.wait_for(self.service.stop.wait(), 5)  # the launcher starts it afresh then
+        self.assertEqual(self.turns, 10)
+
+    async def test_late_turns_do_not_pile_up(self) -> None:
+        started = []
+
+        async def work() -> None:
+            started.append(time.monotonic())
+            await asyncio.sleep(0.1 if len(started) == 1 else 0)
+            if len(started) == 5:
+                self.service.stop.set()
+
+        await self.service.every(0.02, work)
+        pauses = [b - a for a, b in zip(started[1:], started[2:], strict=False)]
+        self.assertGreater(min(pauses), 0.005, "after a slow turn, the missed ones are skipped")
+
+
+class WhoMayCall(unittest.IsolatedAsyncioTestCase):
+    async def answers(self, kind: str, caller: str = "127.10.4.1", token: str = "secret", host: str = "127.0.0.1:8411") -> list:
+        async def app(_scope: Any, _receive: Any, send: Any) -> None:
+            await send("the app")
+
+        sent: list[Any] = []
+        scope = {"type": kind, "client": (caller, 50_000),
+                 "headers": [(b"authorization", f"Bearer {token}".encode()), (b"host", host.encode())]}
+        guard = Guard(app, {"127.10.4.1"}, "secret", {"127.0.0.1:8411"})
+        await guard(scope, mock.AsyncMock(), mock.AsyncMock(side_effect=sent.append))
+        return [s if isinstance(s, str) else s.get("status", s.get("code")) for s in sent]
+
+    async def test_the_address_the_token_and_the_name(self) -> None:
+        """The name matters because a hostile website can point its own name at 127.0.0.1."""
+        for kind, refused in (("http", [403, None]), ("websocket", [1008])):
+            with self.subTest(kind):
+                self.assertEqual(await self.answers(kind), ["the app"])
+                for wrong in ({"caller": "127.10.1.66"}, {"token": "guess"}, {"token": ""}, {"host": "evil.example"}):
+                    self.assertEqual(await self.answers(kind, **wrong), refused, wrong)
+
+
+if __name__ == "__main__":
+    logging.disable()
+    unittest.main()
